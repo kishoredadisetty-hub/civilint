@@ -1,0 +1,171 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Report Issue - CiviLint</title>
+    <link rel="stylesheet" href="css/style.css">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css">
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+</head>
+<body>
+    <nav class="navbar">
+        <a href="dashboard.html" class="nav-brand"><i class="fas fa-arrow-left"></i> Back to Dashboard</a>
+        <a href="dashboard.html" class="btn btn-secondary"><i class="fas fa-list"></i> My Complaints</a>
+    </nav>
+
+    <main class="report-layout">
+        <section class="report-box">
+            <h1>Report a Civic Issue</h1>
+            <p>Add a clear photo, description, and exact location so your ward team can respond quickly.</p>
+            <div id="alert-box" class="alert"></div>
+
+            <form id="report-form">
+                <div class="form-group">
+                    <label for="title">Issue Title</label>
+                    <input id="title" name="title" type="text" required placeholder="Example: Open manhole near school">
+                </div>
+                <div class="form-group">
+                    <label for="category">Category</label>
+                    <select id="category" name="category" required>
+                        <option value="manhole">🕳️ Manhole</option>
+                        <option value="pothole">🚧 Pothole</option>
+                        <option value="streetlight">💡 Streetlight</option>
+                        <option value="drainage">🌊 Drainage</option>
+                        <option value="garbage">🗑️ Garbage</option>
+                        <option value="water">💧 Water</option>
+                        <option value="tree">🌳 Tree</option>
+                        <option value="other">⚪ Other</option>
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label for="description">Description</label>
+                    <textarea id="description" name="description" rows="5" required placeholder="Describe the issue, risk, and nearby details."></textarea>
+                </div>
+                <div class="form-group">
+                    <label>Photo</label>
+                    <div class="upload-area" onclick="document.getElementById('photo').click()">
+                        <i class="fas fa-cloud-arrow-up"></i>
+                        <h3>Upload or capture a photo</h3>
+                        <p>Tap here to select an image</p>
+                    </div>
+                    <input id="photo" name="photo" type="file" accept="image/*" capture="environment" hidden>
+                    <img id="photo-preview" class="photo-preview" alt="Selected issue photo preview">
+                </div>
+                <div class="form-group">
+                    <label for="address">Street Address</label>
+                    <input id="address" name="address" type="text" required>
+                </div>
+                <div class="form-group">
+                    <label for="landmark">Landmark</label>
+                    <input id="landmark" name="landmark" type="text" placeholder="Optional">
+                </div>
+                <div class="form-group">
+                    <label>Location</label>
+                    <button class="btn btn-success" type="button" onclick="getMyLocation()"><i class="fas fa-location-crosshairs"></i> Use My Location</button>
+                    <div id="map"></div>
+                    <input id="latitude" name="latitude" type="hidden" required>
+                    <input id="longitude" name="longitude" type="hidden" required>
+                    <p class="hint">Click the map or use your device location to place the issue marker.</p>
+                </div>
+                <div class="form-group checkbox-line">
+                    <input id="is_anonymous" name="is_anonymous" type="checkbox">
+                    <label for="is_anonymous">Submit anonymously. Admins will see the reporter name as Anonymous.</label>
+                </div>
+                <button class="btn btn-primary btn-full" type="submit"><i class="fas fa-paper-plane"></i> Submit Complaint</button>
+            </form>
+        </section>
+    </main>
+
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+    <script>
+        const API = 'http://127.0.0.1:5000';
+        const alertBox = document.getElementById('alert-box');
+        const map = L.map('map').setView([13.0827, 80.2707], 13);
+        let marker;
+
+        L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+            attribution: '&copy; OpenStreetMap contributors'
+        }).addTo(map);
+
+        function showAlert(message, type) {
+            alertBox.textContent = message;
+            alertBox.className = `alert alert-${type}`;
+            alertBox.style.display = 'block';
+            alertBox.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        }
+
+        function setMarker(lat, lng) {
+            document.getElementById('latitude').value = lat;
+            document.getElementById('longitude').value = lng;
+            if (marker) marker.setLatLng([lat, lng]);
+            else marker = L.marker([lat, lng]).addTo(map);
+        }
+
+        map.on('click', event => setMarker(event.latlng.lat, event.latlng.lng));
+
+        function getMyLocation() {
+            if (!navigator.geolocation) {
+                showAlert('Geolocation is not supported by this browser.', 'error');
+                return;
+            }
+            navigator.geolocation.getCurrentPosition(
+                position => {
+                    const { latitude, longitude } = position.coords;
+                    map.setView([latitude, longitude], 16);
+                    setMarker(latitude, longitude);
+                },
+                () => showAlert('Could not access your location. You can still click the map.', 'warning'),
+                { enableHighAccuracy: true, timeout: 10000 }
+            );
+        }
+
+        document.getElementById('photo').addEventListener('change', event => {
+            const file = event.target.files[0];
+            if (!file) return;
+            const reader = new FileReader();
+            reader.onload = e => {
+                const preview = document.getElementById('photo-preview');
+                preview.src = e.target.result;
+                preview.style.display = 'block';
+            };
+            reader.readAsDataURL(file);
+        });
+
+        document.getElementById('report-form').addEventListener('submit', async (event) => {
+            event.preventDefault();
+            if (!document.getElementById('latitude').value || !document.getElementById('longitude').value) {
+                showAlert('Please pin the issue location on the map.', 'error');
+                return;
+            }
+
+            const formData = new FormData(event.target);
+            formData.set('is_anonymous', document.getElementById('is_anonymous').checked ? 'true' : 'false');
+
+            try {
+                showAlert('Submitting your complaint...', 'warning');
+                const res = await fetch(`${API}/api/complaints`, {
+                    method: 'POST',
+                    credentials: 'include',
+                    body: formData
+                });
+                const data = await res.json();
+                if (!res.ok) throw new Error(data.error || 'Unable to submit complaint');
+
+                if (data.duplicate) {
+                    showAlert('Similar complaint exists! Upvote added. Redirecting...', 'warning');
+                } else {
+                    showAlert('Complaint submitted successfully. You earned 10 points!', 'success');
+                }
+                setTimeout(() => window.location.href = 'dashboard.html', 2500);
+            } catch (error) {
+                showAlert(error.message, 'error');
+            }
+        });
+
+        fetch(`${API}/api/me`, { credentials: 'include' })
+            .then(res => { if (!res.ok) window.location.href = 'login.html'; });
+        getMyLocation();
+    </script>
+</body>
+</html>

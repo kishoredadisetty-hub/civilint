@@ -1,0 +1,173 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Dashboard - CiviLint</title>
+    <link rel="stylesheet" href="css/style.css">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css">
+</head>
+<body>
+    <div class="dashboard-layout">
+        <aside class="sidebar">
+            <div class="sidebar-brand"><i class="fas fa-city"></i> CiviLint</div>
+            <ul class="sidebar-menu">
+                <li><a class="active" href="dashboard.html"><i class="fas fa-chart-line"></i> Dashboard</a></li>
+                <li><a href="report.html"><i class="fas fa-plus-circle"></i> Report Issue</a></li>
+                <li><a href="#" onclick="logout()"><i class="fas fa-right-from-bracket"></i> Logout</a></li>
+            </ul>
+        </aside>
+
+        <main class="main-content">
+            <header class="page-header">
+                <div>
+                    <h1>My Dashboard</h1>
+                    <p id="welcome">Welcome back.</p>
+                </div>
+                <div class="header-actions">
+                    <span id="points-badge" class="points-badge"><i class="fas fa-coins"></i> 0 points</span>
+                    <a class="btn btn-primary" href="report.html"><i class="fas fa-plus"></i> New Report</a>
+                </div>
+            </header>
+
+            <section class="stats-row">
+                <div class="stat-card"><div class="stat-icon blue"><i class="fas fa-list"></i></div><div class="stat-info"><h3 id="total-count">0</h3><p>Total Raised</p></div></div>
+                <div class="stat-card"><div class="stat-icon yellow"><i class="fas fa-clock"></i></div><div class="stat-info"><h3 id="pending-count">0</h3><p>Pending</p></div></div>
+                <div class="stat-card"><div class="stat-icon red"><i class="fas fa-person-digging"></i></div><div class="stat-info"><h3 id="progress-count">0</h3><p>In Progress</p></div></div>
+                <div class="stat-card"><div class="stat-icon green"><i class="fas fa-check"></i></div><div class="stat-info"><h3 id="resolved-count">0</h3><p>Resolved</p></div></div>
+            </section>
+
+            <section class="complaints-container">
+                <div class="complaints-header">
+                    <h2>My Complaints</h2>
+                    <div class="filter-row">
+                        <button class="filter-btn active" onclick="filterComplaints('all', this)">All</button>
+                        <button class="filter-btn" onclick="filterComplaints('raised', this)">Raised</button>
+                        <button class="filter-btn" onclick="filterComplaints('in_progress', this)">In Progress</button>
+                        <button class="filter-btn" onclick="filterComplaints('resolved', this)">Resolved</button>
+                    </div>
+                </div>
+                <div id="complaints-list" class="loading">Loading complaints...</div>
+            </section>
+        </main>
+    </div>
+
+    <script>
+        const API = 'http://127.0.0.1:5000';
+        let allComplaints = [];
+
+        function categoryIcon(category) {
+            const icons = { manhole:'fa-circle-exclamation', pothole:'fa-road', streetlight:'fa-lightbulb', drainage:'fa-water', garbage:'fa-trash', water:'fa-droplet', tree:'fa-tree', other:'fa-location-dot' };
+            return icons[category] || icons.other;
+        }
+
+        function formatDate(value) {
+            return new Date(value).toLocaleDateString(undefined, { year:'numeric', month:'short', day:'numeric' });
+        }
+
+        function updateStats(complaints) {
+            document.getElementById('total-count').textContent = complaints.length;
+            document.getElementById('pending-count').textContent = complaints.filter(c => c.status === 'raised' || c.status === 'acknowledged').length;
+            document.getElementById('progress-count').textContent = complaints.filter(c => c.status === 'in_progress').length;
+            document.getElementById('resolved-count').textContent = complaints.filter(c => c.status === 'resolved').length;
+        }
+
+        async function loadUser() {
+            try {
+                const res = await fetch(`${API}/api/me`, { credentials: 'include' });
+                const data = await res.json();
+                if (!res.ok) throw new Error(data.error || 'Please login first');
+                if (data.user.role !== 'citizen') window.location.href = 'admin.html';
+                document.getElementById('welcome').textContent = `Welcome, ${data.user.name}`;
+                document.getElementById('points-badge').innerHTML = `<i class="fas fa-coins"></i> ${data.user.points} points`;
+            } catch (error) {
+                window.location.href = 'login.html';
+            }
+        }
+
+        async function loadComplaints() {
+            const list = document.getElementById('complaints-list');
+            list.className = 'loading';
+            list.textContent = 'Loading complaints...';
+            try {
+                const res = await fetch(`${API}/api/complaints`, { credentials: 'include' });
+                const data = await res.json();
+                if (!res.ok) throw new Error(data.error || 'Unable to load complaints');
+                allComplaints = data.complaints;
+                updateStats(allComplaints);
+                renderComplaints(allComplaints);
+            } catch (error) {
+                list.className = 'empty-state';
+                list.innerHTML = `<i class="fas fa-triangle-exclamation"></i><h3>${error.message}</h3>`;
+            }
+        }
+
+        function renderComplaints(complaints) {
+            const list = document.getElementById('complaints-list');
+            if (!complaints.length) {
+                list.className = 'empty-state';
+                list.innerHTML = '<i class="fas fa-inbox"></i><h3>No complaints found</h3><p>Your civic reports will appear here.</p>';
+                return;
+            }
+
+            list.className = '';
+            list.innerHTML = complaints.map(c => `
+                <article class="complaint-card ${c.priority}">
+                    <div class="complaint-top">
+                        <div>
+                            <h3>${c.title}</h3>
+                            <div class="meta-row">
+                                <span><i class="fas ${categoryIcon(c.category)}"></i> ${c.category}</span>
+                                <span><i class="fas fa-location-dot"></i> ${c.address}</span>
+                                <span><i class="fas fa-calendar"></i> ${formatDate(c.created_at)}</span>
+                                <span><i class="fas fa-arrow-up"></i> ${c.upvote_count}</span>
+                            </div>
+                        </div>
+                        <div class="badge-row">
+                            <span class="badge badge-${c.priority}">${c.priority}</span>
+                            <span class="badge badge-${c.status}">${c.status.replace('_',' ')}</span>
+                        </div>
+                    </div>
+                    <p>${c.description}</p>
+                    ${c.status === 'resolved' && !c.citizen_rating ? `
+                        <div class="rating-row">
+                            <strong>Rate resolution:</strong>
+                            ${[1,2,3,4,5].map(n => `<button class="star-btn" onclick="rateComplaint(${c.id}, ${n})">${'★'.repeat(n)}</button>`).join('')}
+                        </div>` : ''}
+                    ${c.citizen_rating ? `<div class="rating-row"><strong>Your rating:</strong> <span class="stars">${'★'.repeat(c.citizen_rating)}${'☆'.repeat(5 - c.citizen_rating)}</span></div>` : ''}
+                </article>
+            `).join('');
+        }
+
+        function filterComplaints(status, btn) {
+            document.querySelectorAll('.filter-btn').forEach(item => item.classList.remove('active'));
+            btn.classList.add('active');
+            renderComplaints(status === 'all' ? allComplaints : allComplaints.filter(c => c.status === status));
+        }
+
+        async function rateComplaint(id, rating) {
+            try {
+                const res = await fetch(`${API}/api/complaints/${id}/rate`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    credentials: 'include',
+                    body: JSON.stringify({ rating })
+                });
+                const data = await res.json();
+                if (!res.ok) throw new Error(data.error || 'Unable to save rating');
+                await loadComplaints();
+            } catch (error) {
+                alert(error.message);
+            }
+        }
+
+        async function logout() {
+            await fetch(`${API}/api/logout`, { method: 'POST', credentials: 'include' });
+            window.location.href = 'login.html';
+        }
+
+        loadUser();
+        loadComplaints();
+    </script>
+</body>
+</html>

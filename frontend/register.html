@@ -1,0 +1,97 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Register - CiviLint</title>
+    <link rel="stylesheet" href="css/style.css">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css">
+</head>
+<body class="form-page">
+    <div class="form-box">
+        <div class="form-logo">
+            <i class="fas fa-city"></i>
+            <h1>Join CiviLint</h1>
+            <p>Create an account and help your ward respond faster.</p>
+        </div>
+        <div id="alert-box" class="alert"></div>
+        <form id="register-form">
+            <div class="form-group">
+                <label for="name"><i class="fas fa-user"></i> Full Name</label>
+                <input id="name" type="text" required autocomplete="name">
+            </div>
+            <div class="form-group">
+                <label for="email"><i class="fas fa-envelope"></i> Email</label>
+                <input id="email" type="email" required autocomplete="email">
+            </div>
+            <div class="form-group">
+                <label for="phone"><i class="fas fa-phone"></i> Phone</label>
+                <input id="phone" type="tel" required autocomplete="tel">
+            </div>
+            <div class="form-group">
+                <label for="password"><i class="fas fa-lock"></i> Password</label>
+                <input id="password" type="password" required autocomplete="new-password">
+            </div>
+            <div class="form-group">
+                <label for="ward_id"><i class="fas fa-map"></i> Ward</label>
+                <select id="ward_id" required>
+                    <option value="1">Ward 1</option>
+                    <option value="2">Ward 2</option>
+                    <option value="3">Ward 3</option>
+                    <option value="4">Ward 4</option>
+                    <option value="5">Ward 5</option>
+                </select>
+            </div>
+            <div class="form-group">
+                <label for="role"><i class="fas fa-user-tag"></i> Register As</label>
+                <select id="role" required>
+                    <option value="citizen">Citizen</option>
+                    <option value="ward_admin">Ward Admin</option>
+                </select>
+            </div>
+            <button class="btn btn-primary btn-full" type="submit"><i class="fas fa-user-plus"></i> Create Account</button>
+        </form>
+        <p class="form-bottom">Already registered? <a href="login.html">Login here</a></p>
+    </div>
+
+    <script>
+        const API = 'http://127.0.0.1:5000';
+        const alertBox = document.getElementById('alert-box');
+
+        function showAlert(message, type) {
+            alertBox.textContent = message;
+            alertBox.className = `alert alert-${type}`;
+            alertBox.style.display = 'block';
+        }
+
+        document.getElementById('register-form').addEventListener('submit', async (event) => {
+            event.preventDefault();
+            const payload = {
+                name: document.getElementById('name').value,
+                email: document.getElementById('email').value,
+                phone: document.getElementById('phone').value,
+                password: document.getElementById('password').value,
+                ward_id: document.getElementById('ward_id').value,
+                role: document.getElementById('role').value
+            };
+
+            try {
+                showAlert('Creating your account...', 'warning');
+                const res = await fetch(`${API}/api/register`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    credentials: 'include',
+                    body: JSON.stringify(payload)
+                });
+                const data = await res.json();
+                if (!res.ok) throw new Error(data.error || 'Registration failed');
+
+                showAlert('Account created successfully. Redirecting to login...', 'success');
+                setTimeout(() => window.location.href = 'login.html', 2000);
+            } catch (error) {
+                showAlert(error.message, 'error');
+            }
+        });
+    </script>
+</body>
+</html>

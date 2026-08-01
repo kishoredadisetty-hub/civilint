@@ -1,0 +1,95 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>CiviLint - Smart Civic Issue Reporting</title>
+    <link rel="stylesheet" href="css/style.css">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css">
+</head>
+<body>
+    <nav class="navbar">
+        <a href="index.html" class="nav-brand"><i class="fas fa-city"></i> CiviLint</a>
+        <div class="nav-links">
+            <a href="login.html" class="btn btn-secondary"><i class="fas fa-right-to-bracket"></i> Login</a>
+            <a href="register.html" class="btn btn-primary"><i class="fas fa-user-plus"></i> Get Started</a>
+        </div>
+    </nav>
+
+    <section class="hero">
+        <div class="hero-content">
+            <div class="hero-badge">🏙️ Smart City Civic Platform</div>
+            <h1>Report Civic Issues <span>Instantly!</span></h1>
+            <p>CiviLint helps citizens report potholes, open manholes, drainage issues, garbage, fallen trees, and broken street lights with photos and precise map locations.</p>
+            <div class="hero-actions">
+                <a href="register.html" class="btn btn-primary"><i class="fas fa-camera"></i> Report an Issue</a>
+                <a href="login.html" class="btn btn-secondary"><i class="fas fa-magnifying-glass-location"></i> Track My Complaint</a>
+            </div>
+        </div>
+        <div class="hero-right">
+            <div class="hero-card">
+                <h2>📊 Live Statistics</h2>
+                <div class="stats-grid">
+                    <div class="stat-item"><strong id="stat-total">0</strong><span>Total</span></div>
+                    <div class="stat-item"><strong id="stat-resolved">0</strong><span>Resolved</span></div>
+                    <div class="stat-item"><strong id="stat-progress">0</strong><span>In Progress</span></div>
+                    <div class="stat-item"><strong id="stat-critical">0</strong><span>Critical</span></div>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <section class="section">
+        <div class="section-header">
+            <h2>Report What Matters</h2>
+            <p>Fast reporting for everyday civic problems in your ward.</p>
+        </div>
+        <div class="category-grid">
+            <div class="category-card"><span class="emoji">🕳️</span><h3>Manholes</h3></div>
+            <div class="category-card"><span class="emoji">🚧</span><h3>Potholes</h3></div>
+            <div class="category-card"><span class="emoji">💡</span><h3>Street Lights</h3></div>
+            <div class="category-card"><span class="emoji">🌊</span><h3>Drainage</h3></div>
+            <div class="category-card"><span class="emoji">🗑️</span><h3>Garbage</h3></div>
+            <div class="category-card"><span class="emoji">🌳</span><h3>Fallen Trees</h3></div>
+        </div>
+    </section>
+
+    <section class="section how-it-works">
+        <div class="section-header">
+            <h2>How It Works</h2>
+            <p>From photo to fix in four simple steps.</p>
+        </div>
+        <div class="steps-container">
+            <div class="step-card"><span class="step-number">1</span><i class="fas fa-camera"></i><h3>Take Photo</h3></div>
+            <div class="step-arrow"><i class="fas fa-arrow-right"></i></div>
+            <div class="step-card"><span class="step-number">2</span><i class="fas fa-map-location-dot"></i><h3>Report It</h3></div>
+            <div class="step-arrow"><i class="fas fa-arrow-right"></i></div>
+            <div class="step-card"><span class="step-number">3</span><i class="fas fa-user-gear"></i><h3>Worker Assigned</h3></div>
+            <div class="step-arrow"><i class="fas fa-arrow-right"></i></div>
+            <div class="step-card"><span class="step-number">4</span><i class="fas fa-circle-check"></i><h3>Issue Fixed</h3></div>
+        </div>
+    </section>
+
+    <footer>© 2024 CiviLint. Built for cleaner, safer cities.</footer>
+
+    <script>
+        const API = 'http://127.0.0.1:5000';
+
+        async function loadStats() {
+            try {
+                const res = await fetch(`${API}/api/statistics`, { credentials: 'include' });
+                const data = await res.json();
+                if (!res.ok) throw new Error(data.error || 'Unable to load statistics');
+                document.getElementById('stat-total').textContent = data.total;
+                document.getElementById('stat-resolved').textContent = data.resolved;
+                document.getElementById('stat-progress').textContent = data.in_progress;
+                document.getElementById('stat-critical').textContent = data.critical;
+            } catch (error) {
+                console.error(error);
+            }
+        }
+
+        loadStats();
+    </script>
+</body>
+</html>

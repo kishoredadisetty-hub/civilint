@@ -1,0 +1,74 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Login - CiviLint</title>
+    <link rel="stylesheet" href="css/style.css">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css">
+</head>
+<body class="form-page">
+    <div class="form-box">
+        <div class="form-logo">
+            <i class="fas fa-city"></i>
+            <h1>Welcome Back!</h1>
+            <p>Login to track and manage civic issues.</p>
+        </div>
+        <div id="alert-box" class="alert"></div>
+        <form id="login-form">
+            <div class="form-group">
+                <label for="email"><i class="fas fa-envelope"></i> Email</label>
+                <input id="email" type="email" required autocomplete="email">
+            </div>
+            <div class="form-group">
+                <label for="password"><i class="fas fa-lock"></i> Password</label>
+                <input id="password" type="password" required autocomplete="current-password">
+            </div>
+            <button class="btn btn-primary btn-full" type="submit"><i class="fas fa-right-to-bracket"></i> Login</button>
+        </form>
+        <p class="form-bottom">New to CiviLint? <a href="register.html">Create an account</a></p>
+    </div>
+
+    <script>
+        const API = 'http://127.0.0.1:5000';
+        const alertBox = document.getElementById('alert-box');
+
+        function showAlert(message, type) {
+            alertBox.textContent = message;
+            alertBox.className = `alert alert-${type}`;
+            alertBox.style.display = 'block';
+        }
+
+        document.getElementById('login-form').addEventListener('submit', async (event) => {
+            event.preventDefault();
+            const payload = {
+                email: document.getElementById('email').value,
+                password: document.getElementById('password').value
+            };
+
+            try {
+                showAlert('Signing you in...', 'warning');
+                const res = await fetch(`${API}/api/login`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    credentials: 'include',
+                    body: JSON.stringify(payload)
+                });
+                const data = await res.json();
+                if (!res.ok) throw new Error(data.error || 'Login failed');
+
+                showAlert('Login successful. Redirecting...', 'success');
+                setTimeout(() => {
+                    if (data.user.role === 'ward_admin' || data.user.role === 'super_admin') {
+                        window.location.href = 'admin.html';
+                    } else {
+                        window.location.href = 'dashboard.html';
+                    }
+                }, 900);
+            } catch (error) {
+                showAlert(error.message, 'error');
+            }
+        });
+    </script>
+</body>
+</html>
