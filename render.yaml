@@ -1,0 +1,11 @@
+services:
+  - type: web
+    name: civilint-backend
+    env: python
+    buildCommand: pip install -r backend/requirements.txt
+    startCommand: cd backend && gunicorn app:app
+    envVars:
+      - key: SECRET_KEY
+        value: civilint_secret_2024
+      - key: PYTHON_VERSION
+        value: 3.11.0
