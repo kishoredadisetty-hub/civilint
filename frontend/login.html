@@ -57,6 +57,7 @@
                 const data = await res.json();
                 if (!res.ok) throw new Error(data.error || 'Login failed');
 
+                localStorage.setItem('civilint_user', JSON.stringify(data.user));
                 showAlert('Login successful. Redirecting...', 'success');
                 setTimeout(() => {
                     if (data.user.role === 'ward_admin' || data.user.role === 'super_admin') {

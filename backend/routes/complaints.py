@@ -11,9 +11,20 @@ from models import Complaint, Notification, User
 complaints_bp = Blueprint("complaints", __name__)
 
 
+def get_current_user_id():
+    return session.get("user_id") or request.headers.get("X-User-Id")
+
+
+def get_current_user_role():
+    return session.get("user_role") or request.headers.get("X-User-Role")
+
+
 def current_user():
-    user_id = session.get("user_id")
-    return User.query.get(user_id) if user_id else None
+    user_id = get_current_user_id()
+    try:
+        return db.session.get(User, int(user_id)) if user_id else None
+    except (TypeError, ValueError):
+        return None
 
 
 def calculate_priority(category, description):
@@ -119,10 +130,11 @@ def list_complaints():
     if not user:
         return jsonify({"error": "Login required"}), 401
 
+    role = get_current_user_role() or user.role
     query = Complaint.query
-    if user.role == "citizen":
+    if role == "citizen":
         query = query.filter_by(citizen_id=user.id).order_by(Complaint.created_at.desc())
-    elif user.role == "ward_admin":
+    elif role == "ward_admin":
         query = query.filter_by(ward_id=user.ward_id).order_by(
             Complaint.priority_score.desc(), Complaint.created_at.desc()
         )
@@ -140,9 +152,10 @@ def get_complaint(complaint_id):
         return jsonify({"error": "Login required"}), 401
 
     complaint = Complaint.query.get_or_404(complaint_id)
-    if user.role == "citizen" and complaint.citizen_id != user.id:
+    role = get_current_user_role() or user.role
+    if role == "citizen" and complaint.citizen_id != user.id:
         return jsonify({"error": "Forbidden"}), 403
-    if user.role == "ward_admin" and complaint.ward_id != user.ward_id:
+    if role == "ward_admin" and complaint.ward_id != user.ward_id:
         return jsonify({"error": "Forbidden"}), 403
 
     return jsonify({"complaint": complaint.to_dict()})
@@ -153,11 +166,12 @@ def update_status(complaint_id):
     user = current_user()
     if not user:
         return jsonify({"error": "Login required"}), 401
-    if user.role not in ("ward_admin", "super_admin", "field_worker"):
+    role = get_current_user_role() or user.role
+    if role not in ("ward_admin", "super_admin", "field_worker"):
         return jsonify({"error": "Only staff can update complaint status"}), 403
 
     complaint = Complaint.query.get_or_404(complaint_id)
-    if user.role == "ward_admin" and complaint.ward_id != user.ward_id:
+    if role == "ward_admin" and complaint.ward_id != user.ward_id:
         return jsonify({"error": "You can only manage complaints in your ward"}), 403
 
     data = request.get_json(silent=True) or {}

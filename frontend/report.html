@@ -81,6 +81,24 @@
     <script>
         const API = 'https://civilint.onrender.com';
         const alertBox = document.getElementById('alert-box');
+        let currentUser = null;
+
+        function checkLogin() {
+            const userData = localStorage.getItem('civilint_user');
+            if (!userData) {
+                window.location.href = 'login.html';
+                return false;
+            }
+            try {
+                currentUser = JSON.parse(userData);
+                if (!currentUser.id || !currentUser.role) throw new Error('Invalid user data');
+                return true;
+            } catch (error) {
+                localStorage.removeItem('civilint_user');
+                window.location.href = 'login.html';
+                return false;
+            }
+        }
         const map = L.map('map').setView([13.0827, 80.2707], 13);
         let marker;
 
@@ -134,6 +152,7 @@
 
         document.getElementById('report-form').addEventListener('submit', async (event) => {
             event.preventDefault();
+            if (!checkLogin()) return;
             if (!document.getElementById('latitude').value || !document.getElementById('longitude').value) {
                 showAlert('Please pin the issue location on the map.', 'error');
                 return;
@@ -141,12 +160,17 @@
 
             const formData = new FormData(event.target);
             formData.set('is_anonymous', document.getElementById('is_anonymous').checked ? 'true' : 'false');
+            formData.set('user_id', currentUser.id);
 
             try {
                 showAlert('Submitting your complaint...', 'warning');
                 const res = await fetch(`${API}/api/complaints`, {
                     method: 'POST',
                     credentials: 'include',
+                    headers: {
+                        'X-User-Id': currentUser.id,
+                        'X-User-Role': currentUser.role
+                    },
                     body: formData
                 });
                 const data = await res.json();
@@ -155,6 +179,8 @@
                 if (data.duplicate) {
                     showAlert('Similar complaint exists! Upvote added. Redirecting...', 'warning');
                 } else {
+                    currentUser.points = (currentUser.points || 0) + 10;
+                    localStorage.setItem('civilint_user', JSON.stringify(currentUser));
                     showAlert('Complaint submitted successfully. You earned 10 points!', 'success');
                 }
                 setTimeout(() => window.location.href = 'dashboard.html', 2500);
@@ -163,9 +189,7 @@
             }
         });
 
-        fetch(`${API}/api/me`, { credentials: 'include' })
-            .then(res => { if (!res.ok) window.location.href = 'login.html'; });
-        getMyLocation();
+        if (checkLogin()) getMyLocation();
     </script>
 </body>
 </html>

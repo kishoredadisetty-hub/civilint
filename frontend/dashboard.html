@@ -55,6 +55,24 @@
     <script>
         const API = 'https://civilint.onrender.com';
         let allComplaints = [];
+        let currentUser = null;
+
+        function checkLogin() {
+            const userData = localStorage.getItem('civilint_user');
+            if (!userData) {
+                window.location.href = 'login.html';
+                return false;
+            }
+            try {
+                currentUser = JSON.parse(userData);
+                if (!currentUser.id || !currentUser.role) throw new Error('Invalid user data');
+                return true;
+            } catch (error) {
+                localStorage.removeItem('civilint_user');
+                window.location.href = 'login.html';
+                return false;
+            }
+        }
 
         function categoryIcon(category) {
             const icons = { manhole:'fa-circle-exclamation', pothole:'fa-road', streetlight:'fa-lightbulb', drainage:'fa-water', garbage:'fa-trash', water:'fa-droplet', tree:'fa-tree', other:'fa-location-dot' };
@@ -72,17 +90,15 @@
             document.getElementById('resolved-count').textContent = complaints.filter(c => c.status === 'resolved').length;
         }
 
-        async function loadUser() {
-            try {
-                const res = await fetch(`${API}/api/me`, { credentials: 'include' });
-                const data = await res.json();
-                if (!res.ok) throw new Error(data.error || 'Please login first');
-                if (data.user.role !== 'citizen') window.location.href = 'admin.html';
-                document.getElementById('welcome').textContent = `Welcome, ${data.user.name}`;
-                document.getElementById('points-badge').innerHTML = `<i class="fas fa-coins"></i> ${data.user.points} points`;
-            } catch (error) {
-                window.location.href = 'login.html';
+        function loadUser() {
+            if (!checkLogin()) return false;
+            if (currentUser.role !== 'citizen') {
+                window.location.href = 'admin.html';
+                return false;
             }
+            document.getElementById('welcome').textContent = `Welcome, ${currentUser.name}`;
+            document.getElementById('points-badge').innerHTML = `<i class="fas fa-coins"></i> ${currentUser.points || 0} points`;
+            return true;
         }
 
         async function loadComplaints() {
@@ -90,7 +106,13 @@
             list.className = 'loading';
             list.textContent = 'Loading complaints...';
             try {
-                const res = await fetch(`${API}/api/complaints`, { credentials: 'include' });
+                const res = await fetch(`${API}/api/complaints`, {
+                    credentials: 'include',
+                    headers: {
+                        'X-User-Id': currentUser.id,
+                        'X-User-Role': currentUser.role
+                    }
+                });
                 const data = await res.json();
                 if (!res.ok) throw new Error(data.error || 'Unable to load complaints');
                 allComplaints = data.complaints;
@@ -149,7 +171,11 @@
             try {
                 const res = await fetch(`${API}/api/complaints/${id}/rate`, {
                     method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'X-User-Id': currentUser.id,
+                        'X-User-Role': currentUser.role
+                    },
                     credentials: 'include',
                     body: JSON.stringify({ rating })
                 });
@@ -162,12 +188,22 @@
         }
 
         async function logout() {
-            await fetch(`${API}/api/logout`, { method: 'POST', credentials: 'include' });
+            try {
+                await fetch(`${API}/api/logout`, {
+                    method: 'POST',
+                    credentials: 'include',
+                    headers: {
+                        'X-User-Id': currentUser.id,
+                        'X-User-Role': currentUser.role
+                    }
+                });
+            } finally {
+                localStorage.removeItem('civilint_user');
+            }
             window.location.href = 'login.html';
         }
 
-        loadUser();
-        loadComplaints();
+        if (loadUser()) loadComplaints();
     </script>
 </body>
 </html>

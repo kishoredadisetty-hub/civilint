@@ -76,11 +76,14 @@ def logout():
 
 @auth_bp.get("/api/me")
 def me():
-    user_id = session.get("user_id")
+    user_id = session.get("user_id") or request.headers.get("X-User-Id")
     if not user_id:
         return jsonify({"error": "Not logged in"}), 401
 
-    user = User.query.get(user_id)
+    try:
+        user = db.session.get(User, int(user_id))
+    except (TypeError, ValueError):
+        user = None
     if not user:
         session.clear()
         return jsonify({"error": "User not found"}), 401
